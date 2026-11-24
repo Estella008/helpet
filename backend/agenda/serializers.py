@@ -10,7 +10,7 @@ class VacinaAplicadaSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "animal",
-            "nome"
+            "nome",
             "laboratorio",
             "data_aplicacao",
             "frequencia",
