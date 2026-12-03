@@ -201,7 +201,9 @@ export default function DetalheCuidadoScreen() {
             icone="create-outline"
             accessibilityLabel="Editar cuidado"
             variante="simples"
-            onPress={() => avisarEmBreve('Editar cuidado')}
+            onPress={() =>
+              router.push({ pathname: '/agenda/novo-cuidado', params: { id: String(evento.id) } })
+            }
           />
         </View>
 

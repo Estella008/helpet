@@ -71,6 +71,12 @@ export function dataBRparaISO(texto: string): string | null {
   return existe ? paraISO(data) : null;
 }
 
+/** '2026-11-21' -> '21/11/2026' */
+export function dataISOparaBR(data: string): string {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
 /** '14:30' é válida; '25:00', '14:7' e '1430' não. */
 export function horaValida(texto: string): boolean {
   const certo = /^\d{2}:\d{2}$/.test(texto);
