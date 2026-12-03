@@ -100,6 +100,21 @@ export function partesDaData(data: string) {
   return { dia: String(d.getDate()).padStart(2, '0'), semana: SEMANA_CURTA[d.getDay()] };
 }
 
+
+const SEMANA_LONGA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+/** '2026-11-21' -> 'Sábado, 21 de novembro de 2026' */
+export function dataPorExtenso(data: string): string {
+  const d = lerData(data);
+  return `${SEMANA_LONGA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+/** lembrete_dias_antes -> texto exibido ao tutor. */
+export function textoLembrete(dias: number): string {
+  if (dias === 0) return 'No dia';
+  if (dias === 7) return '1 semana antes';
+  return dias === 1 ? '1 dia antes' : `${dias} dias antes`;
+}
 /** '2026-11-12' -> '12 nov' */
 export function dataCurta(data: string): string {
   const d = lerData(data);

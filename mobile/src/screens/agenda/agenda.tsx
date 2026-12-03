@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,9 +12,11 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { colors, MaxContentWidth, size } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
-import { listarEventos, listarVacinasDaAgenda } from '@/services/agenda';
+import { listarEventos, listarVacinasDaAgenda, marcarComoRealizado } from '@/services/agenda';
 import { listarAnimais, type Animal } from '@/services/animais';
 import { ApiError } from '@/services/api';
+
+
 import {
   agruparHistorico,
   agruparProximos,
@@ -111,8 +113,41 @@ export default function AgendaScreen() {
       pathname: '/agenda/novo-cuidado',
       params: petSelecionado ? { animalId: String(petSelecionado) } : {},
     });
-  const abrirDetalhe = (_item: ItemAgenda) => avisarEmBreve('Detalhe do cuidado');
-  const resolverAtrasado = (_item: ItemAgenda) => avisarEmBreve('Marcar como realizado');
+    // Uma nova dose é registrada como uma nova aplicação, na tela de vacina.
+  const registrarDoseVacina = (item: ItemAgenda) =>
+    router.push({ pathname: '/cadastro-vacina', params: { animalId: String(item.animal) } });
+
+  function abrirDetalhe(item: ItemAgenda) {
+    if (item.origem === 'evento') {
+      router.push({ pathname: '/agenda/[id]', params: { id: String(item.id) } });
+    } else if (item.status === 'agendado') {
+      registrarDoseVacina(item);
+    } else {
+      avisarEmBreve('Detalhe da vacina');
+    }
+  }
+
+  function resolverAtrasado(item: ItemAgenda) {
+    if (item.origem === 'vacina') {
+      registrarDoseVacina(item);
+      return;
+    }
+    Alert.alert('Marcar como realizado?', item.titulo, [
+      { text: 'Voltar', style: 'cancel' },
+      {
+        text: 'Confirmar',
+        onPress: async () => {
+          try {
+            await marcarComoRealizado(item.id);
+            carregarDados();
+          } catch (e) {
+            console.log('Erro ao marcar como realizado:', e);
+            Alert.alert('Erro', 'Não foi possível atualizar o cuidado.');
+          }
+        },
+      },
+    ]);
+  }
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>

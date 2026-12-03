@@ -22,6 +22,7 @@ function Navegacao() {
       <Stack.Protected guard={!token}>
         <Stack.Screen name="login" />
         <Stack.Screen name="usuario/cadastro-usuario" />
+        <Stack.Screen name="agenda/[id]" />
         
         
       </Stack.Protected>
