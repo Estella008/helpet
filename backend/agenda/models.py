@@ -39,6 +39,11 @@ class VacinaAplicada(models.Model):
 
     proxima_dose = models.DateField(null=True, blank=True)
     observacoes = models.TextField(blank=True)
+    codigo_sugerida = models.CharField(
+        max_length=40,
+        blank=True,
+        default="",
+    )
 
     class Meta:
         ordering = ["-data_aplicacao"]
@@ -89,3 +94,50 @@ class Evento(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()}: {self.titulo} - {self.animal.nome} ({self.data})"
+
+
+
+class SituacaoVacinal(models.Model):
+    SITUACOES = [
+        ("tomou", "Tomou"),
+        ("nao_tomou", "Não tomou"),
+        ("nao_sei", "Não sei"),
+    ]
+
+    CODIGOS = [
+        ("polivalente_canina", "Polivalente canina"),
+        ("polivalente_felina", "Polivalente felina"),
+        ("raiva", "Antirrábica"),
+        ("leishmaniose", "Leishmaniose"),
+    ]
+
+    animal = models.ForeignKey(
+        "animais.Animal",
+        on_delete=models.CASCADE,
+        related_name="situacoes_vacinais",
+    )
+
+    codigo = models.CharField(
+        max_length=40,
+        choices=CODIGOS,
+    )
+
+    situacao = models.CharField(
+        max_length=20,
+        choices=SITUACOES,
+    )
+
+    agendamento_pendente = models.BooleanField(default=False)
+
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["animal", "codigo"],
+                name="situacao_vacinal_unica_por_pet",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.animal.nome} - {self.codigo}: {self.situacao}"

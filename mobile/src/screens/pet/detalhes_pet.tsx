@@ -1,53 +1,127 @@
-
-import { useEffect, useState } from 'react';
-import { useLocalSearchParams, router } from 'expo-router';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { colors, size } from '@/constants/theme';
+import { colors, MaxContentWidth, size } from '@/constants/theme';
+import { listarEventos } from '@/services/agenda';
 import { buscarAnimal, type Animal } from '@/services/animais';
-import { Ionicons } from '@expo/vector-icons';
+
+type EventoAgenda = Awaited<ReturnType<typeof listarEventos>>[number];
+
+const NOMES_TIPOS: Record<string, string> = {
+  consulta: 'Consulta',
+  exame: 'Exame',
+  banho_tosa: 'Banho e tosa',
+  outro: 'Outro cuidado',
+};
+
+function formatarData(valor: string | null | undefined) {
+  if (!valor) return 'Não definida';
+  const partes = valor.split('-');
+  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : valor;
+}
 
 export default function DetalhesPetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const petId = Number(id);
+  const idValido = Number.isInteger(petId) && petId > 0;
 
   const [animal, setAnimal] = useState<Animal | null>(null);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState(false);
+  const [carregandoAnimal, setCarregandoAnimal] = useState(true);
+  const [erroAnimal, setErroAnimal] = useState(false);
 
-  useEffect(() => {
-    let ativo = true;
+  const [eventos, setEventos] = useState<EventoAgenda[]>([]);
+  const [carregandoTarefas, setCarregandoTarefas] = useState(true);
+  const [erroTarefas, setErroTarefas] = useState(false);
+  const [tarefasAbertas, setTarefasAbertas] = useState(false);
 
-    setCarregando(true);
-    setErro(false);
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+      setCarregandoAnimal(true);
+      setErroAnimal(false);
 
-    buscarAnimal(Number(id))
-      .then((dados) => {
-        if (ativo) setAnimal(dados);
-      })
-      .catch(() => {
-        if (ativo) setErro(true);
-      })
-      .finally(() => {
-        if (ativo) setCarregando(false);
-      });
+      if (!idValido) {
+        setErroAnimal(true);
+        setCarregandoAnimal(false);
+        return () => { ativo = false; };
+      }
 
-    return () => {
-      ativo = false;
-    };
-  }, [id]);
+      buscarAnimal(petId)
+        .then((dados) => {
+          if (ativo) setAnimal(dados);
+        })
+        .catch((error) => {
+          console.log('Erro ao buscar pet:', error);
+          if (ativo) setErroAnimal(true);
+        })
+        .finally(() => {
+          if (ativo) setCarregandoAnimal(false);
+        });
+
+      return () => { ativo = false; };
+    }, [petId, idValido]),
+  );
+
+  // Busca apenas os compromissos do pet; pendências vacinais ficam na carteira.
+  // Recarrega ao voltar do cadastro, da carteira ou da agenda.
+  useFocusEffect(
+    useCallback(() => {
+      let ativo = true;
+      setCarregandoTarefas(true);
+      setErroTarefas(false);
+
+      if (!idValido) {
+        setEventos([]);
+        setCarregandoTarefas(false);
+        return () => { ativo = false; };
+      }
+
+      listarEventos()
+        .then((todosEventos) => {
+          if (!ativo) return;
+
+          setEventos(
+            todosEventos
+              .filter((item) => item.animal === petId && item.status === 'agendado')
+              .sort((a, b) => a.data.localeCompare(b.data)),
+          );
+        })
+        .catch((error) => {
+          console.log('Erro ao buscar tarefas do pet:', error);
+          if (ativo) setErroTarefas(true);
+        })
+        .finally(() => {
+          if (ativo) setCarregandoTarefas(false);
+        });
+
+      return () => { ativo = false; };
+    }, [petId, idValido]),
+  );
+
+  const totalTarefas = eventos.length;
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <ThemedText type="linkPrimary" onPress={() => router.back()}>
-          ← Voltar
-        </ThemedText>
+      <ScrollView contentContainerStyle={styles.conteudo}>
+        <Pressable onPress={() => router.back()} style={styles.voltar} accessibilityRole="button">
+          <Ionicons name="arrow-back" size={20} color={colors.primary} />
+          <ThemedText style={styles.link}>Voltar</ThemedText>
+        </Pressable>
 
-        {carregando ? (
+        {carregandoAnimal ? (
           <ActivityIndicator color={colors.primary} />
-        ) : erro || !animal ? (
+        ) : erroAnimal || !animal ? (
           <ThemedText>Não foi possível carregar os dados do pet.</ThemedText>
         ) : (
           <>
@@ -55,22 +129,19 @@ export default function DetalhesPetScreen() {
               <Image source={{ uri: animal.foto }} style={styles.foto} />
             ) : (
               <View style={styles.semFoto}>
-                <ThemedText>Sem fotografia</ThemedText>
+                <Ionicons name="paw" size={44} color={colors.primary} />
               </View>
             )}
 
             <View style={styles.cabecalho}>
               <ThemedText type="title">{animal.nome}</ThemedText>
-
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Editar dados do pet"
-                onPress={() =>
-                  router.push({
-                    pathname: '/cadastro-pet',
-                    params: { editarId: String(animal.id) },
-                  })
-                }
+                onPress={() => router.push({
+                  pathname: '/cadastro-pet',
+                  params: { editarId: String(animal.id) },
+                })}
               >
                 <Ionicons name="pencil-outline" size={26} color={colors.primary} />
               </Pressable>
@@ -80,15 +151,88 @@ export default function DetalhesPetScreen() {
               <ThemedText>Espécie: {animal.especie === 'cachorro' ? 'Cachorro' : 'Gato'}</ThemedText>
               <ThemedText>Raça: {animal.raca || 'Não informada'}</ThemedText>
               <ThemedText>
-                Nascimento: {animal.data_nascimento
-                  ? animal.data_nascimento.split('-').reverse().join('/')
-                  : 'Não informado'}
+                Nascimento: {animal.data_nascimento ? formatarData(animal.data_nascimento) : 'Não informado'}
               </ThemedText>
               <ThemedText>Sexo: {animal.sexo === 'macho' ? 'Macho' : 'Fêmea'}</ThemedText>
               <ThemedText>Castrado: {animal.castrado ? 'Sim' : 'Não'}</ThemedText>
               <ThemedText>Porte: {animal.porte}</ThemedText>
               <ThemedText>Peso: {animal.peso != null ? `${animal.peso} kg` : 'Não informado'}</ThemedText>
               <ThemedText>Observações: {animal.observacoes || 'Nenhuma'}</ThemedText>
+            </View>
+
+            {/* A carteira abre em uma NOVA página, com foto e vacinas. */}
+            <Pressable
+              style={styles.blocoNavegacao}
+              accessibilityRole="button"
+              accessibilityLabel={`Abrir carteira de vacinação de ${animal.nome}`}
+              onPress={() => router.push({
+                pathname: '/pet/carteira',
+                params: { animalId: String(animal.id) },
+              })}
+            >
+              <View style={styles.linhaPrincipal}>
+                <Ionicons name="medical-outline" size={25} color={colors.primary} />
+                <View style={styles.textoBloco}>
+                  <ThemedText type="subtitle">Carteira de vacinação</ThemedText>
+                  <ThemedText style={styles.textoSecundario}>Ver doses aplicadas e vacinas pendentes</ThemedText>
+                </View>
+                <Ionicons name="chevron-forward" size={23} color={colors.primary} />
+              </View>
+            </Pressable>
+
+            {/* Tarefas ficam NA ficha, mas são recolhíveis. */}
+            <View style={styles.secaoTarefas}>
+              <Pressable
+                style={styles.blocoNavegacao}
+                onPress={() => setTarefasAbertas((atual) => !atual)}
+                accessibilityRole="button"
+                accessibilityLabel="Expandir ou recolher tarefas do pet"
+                accessibilityState={{ expanded: tarefasAbertas }}
+              >
+                <View style={styles.linhaPrincipal}>
+                  <Ionicons name="calendar-outline" size={25} color={colors.primary} />
+                  <View style={styles.textoBloco}>
+                    <ThemedText type="subtitle">Tarefas e compromissos</ThemedText>
+                    <ThemedText style={styles.textoSecundario}>
+                      {carregandoTarefas ? 'Carregando...' : `${totalTarefas} compromisso(s) agendado(s)`}
+                    </ThemedText>
+                  </View>
+                  <Ionicons
+                    name={tarefasAbertas ? 'chevron-up' : 'chevron-down'}
+                    size={23}
+                    color={colors.primary}
+                  />
+                </View>
+              </Pressable>
+
+              {tarefasAbertas && (
+                <View style={styles.conteudoTarefas}>
+                  {carregandoTarefas ? (
+                    <ActivityIndicator color={colors.primary} />
+                  ) : erroTarefas ? (
+                    <ThemedText>Não foi possível carregar as tarefas do pet.</ThemedText>
+                  ) : totalTarefas === 0 ? (
+                    <ThemedText>Nenhum compromisso agendado para este pet.</ThemedText>
+                  ) : (
+                    <>
+                      {eventos.map((evento) => (
+                        <View key={`evento-${evento.id}`} style={styles.itemTarefa}>
+                          <ThemedText style={styles.nomeTarefa}>
+                            {NOMES_TIPOS[evento.tipo] ?? 'Cuidado'}: {evento.titulo}
+                          </ThemedText>
+                          <ThemedText style={styles.textoSecundario}>
+                            {formatarData(evento.data)}
+                            {evento.hora ? ` às ${evento.hora.slice(0, 5)}` : ''}
+                          </ThemedText>
+                        </View>
+                      ))}
+                    </>
+                  )}
+                  <Pressable onPress={() => router.push('/(tabs)/agenda')} accessibilityRole="button">
+                    <ThemedText style={styles.link}>Ver agenda</ThemedText>
+                  </Pressable>
+                </View>
+              )}
             </View>
           </>
         )}
@@ -98,34 +242,46 @@ export default function DetalhesPetScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
+  safe: { flex: 1, backgroundColor: colors.background },
+  conteudo: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
     padding: size.xl,
+    paddingBottom: size.xxxl,
     gap: size.lg,
   },
-  foto: {
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    alignSelf: 'center',
-  },
-  semFoto: {
-    height: 150,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  voltar: { flexDirection: 'row', alignItems: 'center', gap: size.xs, alignSelf: 'flex-start' },
+  link: { color: colors.primary, fontWeight: '600' },
+  foto: { width: 180, height: 180, borderRadius: 90, alignSelf: 'center' },
+  semFoto: { height: 150, alignItems: 'center', justifyContent: 'center' },
+  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dados: {
-    gap: size.md,
     padding: size.lg,
+    gap: size.md,
     backgroundColor: colors.surface,
     borderRadius: size.radiusLg,
   },
-  cabecalho: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  blocoNavegacao: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+    borderRadius: size.radiusLg,
+    padding: size.lg,
   },
+  linhaPrincipal: { flexDirection: 'row', alignItems: 'center', gap: size.md },
+  textoBloco: { flex: 1, gap: size.xs },
+  textoSecundario: { opacity: 0.75 },
+  secaoTarefas: { gap: size.sm },
+  conteudoTarefas: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: size.radiusLg,
+    padding: size.lg,
+    gap: size.md,
+  },
+  subtituloLista: { fontWeight: '700' },
+  itemTarefa: { padding: size.md, borderWidth: 1, borderColor: colors.primary, borderRadius: size.radiusLg, gap: size.xs },
+  nomeTarefa: { fontWeight: '600' },
 });

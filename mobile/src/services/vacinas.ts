@@ -12,6 +12,7 @@ export type VacinaAplicada = {
   id: number;
   animal: number;
   nome: string;
+  codigo_sugerida?: string;
   laboratorio: string;
   data_aplicacao: string;
   frequencia: FrequenciaVacina;
@@ -39,3 +40,24 @@ export function cadastrarVacina(dados: NovaVacina) {
     dados
   );
 }
+
+
+export type EdicaoVacina = Partial<
+  Omit<VacinaAplicada, "id" | "animal">
+>;
+
+export function buscarVacina(id: number) {
+  return api.get<VacinaAplicada>(`/agenda/vacinas/${id}/`);
+}
+
+export function atualizarVacina(id: number, dados: EdicaoVacina) {
+  return api.patch<VacinaAplicada>(
+    `/agenda/vacinas/${id}/`,
+    dados
+  );
+}
+
+export function excluirVacina(id: number) {
+  return api.delete(`/agenda/vacinas/${id}/`);
+}
+
