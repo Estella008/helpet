@@ -64,7 +64,12 @@ function mensagemDaApi(dados: unknown): string {
 export default function NovoCuidadoScreen() {
   // animalId: pet pré-selecionado (vindo do filtro da Agenda).
   // id: presente apenas na edição de um cuidado existente.
-  const { animalId, id } = useLocalSearchParams<{ animalId?: string; id?: string }>();
+    // data: dia pré-selecionado (vindo do calendário), em 'AAAA-MM-DD'.
+  const { animalId, id, data: dataInicial } = useLocalSearchParams<{
+    animalId?: string;
+    id?: string;
+    data?: string;
+  }>();
   const idEvento = id ? Number(id) : null;
   const editando = idEvento !== null;
 
@@ -77,7 +82,7 @@ export default function NovoCuidadoScreen() {
   const [tipo, setTipo] = useState<TipoCuidado | null>(null);
   const [pet, setPet] = useState<number | null>(animalId ? Number(animalId) : null);
   const [titulo, setTitulo] = useState('');
-  const [data, setData] = useState(''); // 'dd/mm/aaaa'
+    const [data, setData] = useState(dataInicial ? dataISOparaBR(dataInicial) : ''); // 'dd/mm/aaaa'
   const [hora, setHora] = useState(''); // 'hh:mm'
   const [profissional, setProfissional] = useState('');
   const [local, setLocal] = useState('');

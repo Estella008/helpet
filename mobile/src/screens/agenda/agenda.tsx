@@ -5,6 +5,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { AgendaCalendario } from '@/components/ui/agenda-calendario';
 import { AgendaList } from '@/components/ui/agenda-list';
 import { Chip } from '@/components/ui/chip';
 import { FloatingButton } from '@/components/ui/floating-button';
@@ -66,6 +67,7 @@ export default function AgendaScreen() {
   const [aba, setAba] = useState<Aba>('proximos');
   const [petSelecionado, setPetSelecionado] = useState<number | null>(null);
   const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
+  const [modo, setModo] = useState<'lista' | 'calendario'>('lista');
 
   const carregarDados = useCallback(async () => {
     setCarregando(true);
@@ -144,19 +146,20 @@ export default function AgendaScreen() {
     [pendenciasVacinais, petSelecionado],
   );
 
-  const { grupos, atrasados } = useMemo(() => {
-    const doPet = petSelecionado
-      ? itens.filter((item) => item.animal === petSelecionado)
-      : itens;
+   const itensDoPet = useMemo(
+    () => (petSelecionado ? itens.filter((item) => item.animal === petSelecionado) : itens),
+    [itens, petSelecionado],
+  );
 
+  const { grupos, atrasados } = useMemo(() => {
     if (aba === 'historico') {
-      return { grupos: agruparHistorico(doPet), atrasados: [] };
+      return { grupos: agruparHistorico(itensDoPet), atrasados: [] };
     }
     return {
-      grupos: agruparProximos(doPet),
-      atrasados: doPet.filter((item) => estaAtrasado(item)),
+      grupos: agruparProximos(itensDoPet),
+      atrasados: itensDoPet.filter((item) => estaAtrasado(item)),
     };
-  }, [itens, petSelecionado, aba]);
+  }, [itensDoPet, aba]);
 
   const abrirNovoCuidado = () =>
     router.push({
@@ -164,7 +167,13 @@ export default function AgendaScreen() {
       params: petSelecionado ? { animalId: String(petSelecionado) } : {},
     });
 
-  const abrirFichaPet = (animalId: number) =>
+    const agendarNoDia = (data: string) =>
+    router.push({
+      pathname: '/agenda/novo-cuidado',
+      params: petSelecionado ? { animalId: String(petSelecionado), data } : { data },
+    });
+
+    const abrirFichaPet = (animalId: number) =>
     router.push({
       pathname: '/pet/[id]',
       params: { id: String(animalId) },
@@ -218,9 +227,9 @@ export default function AgendaScreen() {
           subtitulo="Cuidados dos seus pets"
           direita={
             <IconButton
-              icone="calendar-outline"
-              accessibilityLabel="Ver em calendário"
-              onPress={() => avisarEmBreve('Calendário')}
+              icone={modo === 'lista' ? 'calendar-outline' : 'list-outline'}
+              accessibilityLabel={modo === 'lista' ? 'Ver em calendário' : 'Ver em lista'}
+              onPress={() => setModo((atual) => (atual === 'lista' ? 'calendario' : 'lista'))}
             />
           }
         />
@@ -252,7 +261,19 @@ export default function AgendaScreen() {
           </ScrollView>
         ) : null}
 
-        <SegmentedControl opcoes={ABAS} valor={aba} onChange={setAba} />
+                {modo === 'calendario' ? (
+          <AgendaCalendario
+            itens={itensDoPet}
+            nomesPets={nomesPets}
+            carregando={carregando}
+            erro={erro}
+            onTentarNovamente={carregarDados}
+            onSelecionar={abrirDetalhe}
+            onAgendar={agendarNoDia}
+          />
+        ) : (
+          <>
+          <SegmentedControl opcoes={ABAS} valor={aba} onChange={setAba} />
 
         {/* Pendências sem data ficam em um bloco discreto e expansível. */}
         {aba === 'proximos' && !carregando && !erro && (
@@ -347,6 +368,8 @@ export default function AgendaScreen() {
               : undefined
           }
         />
+                </>
+        )}
       </ScrollView>
 
       <FloatingButton
