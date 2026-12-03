@@ -174,7 +174,8 @@ export default function AgendaScreen() {
   const registrarDoseVacina = (item: ItemAgenda) =>
     router.push({ pathname: '/cadastro-vacina', params: { animalId: String(item.animal) } });
 
-  function abrirDetalhe(item: ItemAgenda) {
+  
+    function abrirDetalhe(item: ItemAgenda) {
     if (item.origem === 'evento') {
       router.push({ pathname: '/agenda/[id]', params: { id: String(item.id) } });
     } else if (item.status === 'agendado') {
@@ -183,7 +184,7 @@ export default function AgendaScreen() {
       avisarEmBreve('Detalhe da vacina');
     }
   }
-
+  
   function resolverAtrasado(item: ItemAgenda) {
     if (item.origem === 'vacina') {
       registrarDoseVacina(item);
