@@ -214,3 +214,15 @@ class EventoListCreateView(generics.ListCreateAPIView):
             eventos = eventos.filter(status=status_evento)
 
         return eventos
+
+
+
+class EventoDetailView(generics.RetrieveUpdateDestroyAPIView):
+    
+
+    serializer_class = EventoSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Evento.objects.filter(animal__tutor=self.request.user)
+

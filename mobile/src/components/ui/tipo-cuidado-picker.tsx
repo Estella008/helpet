@@ -9,6 +9,8 @@ import { ORDEM_TIPOS, TIPOS_CUIDADO, type TipoCuidado } from '@/constants/tipos-
 type Props = {
   valor: TipoCuidado | null;
   onChange: (tipo: TipoCuidado) => void;
+    /** Tipos exibidos, mas que não podem ser escolhidos. */
+  desabilitados?: TipoCuidado[];
 };
 
 /**
@@ -16,24 +18,27 @@ type Props = {
  * Os tipos, ícones e nomes vêm de constants/tipos-cuidado.ts:
  * se um tipo novo for criado lá, ele aparece aqui sozinho.
  */
-export function TipoCuidadoPicker({ valor, onChange }: Props) {
+export function TipoCuidadoPicker({ valor, onChange, desabilitados = [] }: Props) {
   return (
     <FormField label="Que tipo de cuidado?">
       <View accessibilityRole="radiogroup" style={styles.grade}>
         {ORDEM_TIPOS.map((tipo) => {
           const info = TIPOS_CUIDADO[tipo];
           const selecionado = valor === tipo;
+          const desabilitado = desabilitados.includes(tipo);
           return (
             <Pressable
               key={tipo}
               accessibilityRole="radio"
-              accessibilityState={{ selected: selecionado }}
+              accessibilityState={{ selected: selecionado, disabled: desabilitado }}
+              disabled={desabilitado}
               accessibilityLabel={info.label}
               onPress={() => onChange(tipo)}
               style={({ pressed }) => [
                 styles.opcao,
                 selecionado && styles.opcaoSelecionada,
                 pressed && !selecionado && styles.pressed,
+               desabilitado && styles.desabilitado,
               ]}>
               <MaterialCommunityIcons
                 name={info.icone}
@@ -73,6 +78,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundSelected,
   },
   pressed: { backgroundColor: colors.backgroundSelected },
+  desabilitado: { opacity: 0.4 },
   texto: { fontSize: 13, fontWeight: fonts.medium, color: colors.text },
   textoSelecionado: { color: colors.primaryDark, fontWeight: fonts.bold },
 });

@@ -11,7 +11,7 @@ urlpatterns = [
         "eventos/",
         views.EventoListCreateView.as_view(),
         name="listar_cadastrar_eventos",
-    ),
+    ),        
       path(
         "situacoes-vacinais/",
         views.SituacaoVacinalListCreateView.as_view(),
@@ -22,4 +22,9 @@ urlpatterns = [
     views.VacinaDetailView.as_view(),
     name="detalhe_editar_vacina",
 ),
+    path(
+        "eventos/<int:pk>/",
+        views.EventoDetailView.as_view(),
+        name="detalhe_evento",
+    ),
 ]

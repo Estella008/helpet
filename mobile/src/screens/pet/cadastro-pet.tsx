@@ -99,10 +99,17 @@ export default function CadastroPetScreen() {
           setPetId(null);
         })
         .catch((erro) => {
-          if (ativo) {
-            console.log('Erro ao buscar pet:', erro);
-            Alert.alert('Erro', 'Não foi possível carregar os dados do pet.');
+          if (!ativo) return;
+          console.log('Erro ao buscar pet:', erro);
+          if (erro instanceof ApiError && erro.status === 404) {
+            // O pet foi excluído (ou recriado com outro id). Como esta tela é
+            // uma aba, ela "lembraria" o editarId antigo: limpamos e voltamos
+            // para o modo de cadastro de um pet novo.
+            router.setParams({ editarId: undefined });
+            Alert.alert('Pet não encontrado', 'Este pet não existe mais.');
+            return;
           }
+          Alert.alert('Erro', 'Não foi possível carregar os dados do pet.');
         });
 
       return () => {
@@ -210,6 +217,9 @@ export default function CadastroPetScreen() {
 
         Alert.alert('Sucesso!', 'Dados do pet atualizados!');
 
+        // Sai do modo edição: senão, ao tocar de novo na aba "Cadastro",
+        // ela abriria editando este mesmo pet em vez de um cadastro novo.
+        router.setParams({ editarId: undefined });
         router.replace({
           pathname: '/pet/[id]',
           params: { id: String(idEdicao) },

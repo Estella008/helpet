@@ -53,3 +53,23 @@ export function listarVacinasDaAgenda() {
 export function cadastrarEvento(dados: NovoEvento) {
   return api.post<Evento>('/agenda/eventos/', dados);
 }
+export function buscarEvento(id: number) {
+  return api.get<Evento>(`/agenda/eventos/${id}/`);
+}
+
+/** Atualiza apenas os campos enviados (PATCH). */
+export function atualizarEvento(id: number, dados: Partial<NovoEvento>) {
+  return api.patch<Evento>(`/agenda/eventos/${id}/`, dados);
+}
+
+export function marcarComoRealizado(id: number) {
+  return atualizarEvento(id, { status: 'realizado' });
+}
+
+export function cancelarEvento(id: number) {
+  return atualizarEvento(id, { status: 'cancelado' });
+}
+
+export function excluirEvento(id: number) {
+  return api.delete<null>(`/agenda/eventos/${id}/`);
+}

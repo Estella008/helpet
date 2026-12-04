@@ -22,7 +22,8 @@ class VacinaAplicadaSerializer(serializers.ModelSerializer):
             "proxima_dose",
             "observacoes",
         ]
-        read_only_fields = ["id"]
+                # Calculada pelo model a partir da aplicação (VacinaAplicada.save).
+        read_only_fields = ["id", "proxima_dose"]
 
     def validate_animal(self, animal):
         if animal.tutor_id != self.context["request"].user.id:

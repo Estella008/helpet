@@ -1,5 +1,8 @@
+from datetime import timedelta
 
 from django.db import models
+
+from .datas import somar_meses
 
 
 class VacinaAplicada(models.Model):
@@ -49,7 +52,26 @@ class VacinaAplicada(models.Model):
         ordering = ["-data_aplicacao"]
 
     def __str__(self):
+        
         return f"{self.nome} - {self.animal.nome}"
+    def calcular_proxima_dose(self):
+       
+        serie_em_andamento = (
+            self.total_doses is not None
+            and self.numero_dose < self.total_doses
+            and self.intervalo_doses_dias
+        )
+        if serie_em_andamento:
+            return self.data_aplicacao + timedelta(days=self.intervalo_doses_dias)
+        if self.intervalo_reforco_meses:
+            return somar_meses(self.data_aplicacao, self.intervalo_reforco_meses)
+        return None
+
+    def save(self, *args, **kwargs):
+        # A próxima dose é sempre derivada dos dados da aplicação,
+        # para não divergir quando a vacina é editada.
+        self.proxima_dose = self.calcular_proxima_dose()
+        super().save(*args, **kwargs)
 
 class Evento(models.Model):
     TIPOS = [

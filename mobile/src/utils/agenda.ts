@@ -71,6 +71,12 @@ export function dataBRparaISO(texto: string): string | null {
   return existe ? paraISO(data) : null;
 }
 
+/** '2026-11-21' -> '21/11/2026' */
+export function dataISOparaBR(data: string): string {
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}
+
 /** '14:30' é válida; '25:00', '14:7' e '1430' não. */
 export function horaValida(texto: string): boolean {
   const certo = /^\d{2}:\d{2}$/.test(texto);
@@ -100,6 +106,21 @@ export function partesDaData(data: string) {
   return { dia: String(d.getDate()).padStart(2, '0'), semana: SEMANA_CURTA[d.getDay()] };
 }
 
+
+const SEMANA_LONGA = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+/** '2026-11-21' -> 'Sábado, 21 de novembro de 2026' */
+export function dataPorExtenso(data: string): string {
+  const d = lerData(data);
+  return `${SEMANA_LONGA[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`;
+}
+
+/** lembrete_dias_antes -> texto exibido ao tutor. */
+export function textoLembrete(dias: number): string {
+  if (dias === 0) return 'No dia';
+  if (dias === 7) return '1 semana antes';
+  return dias === 1 ? '1 dia antes' : `${dias} dias antes`;
+}
 /** '2026-11-12' -> '12 nov' */
 export function dataCurta(data: string): string {
   const d = lerData(data);

@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,10 +21,16 @@ import { TextField } from '@/components/ui/text-field';
 import { TipoCuidadoPicker } from '@/components/ui/tipo-cuidado-picker';
 import { colors, MaxContentWidth, size } from '@/constants/theme';
 import type { TipoCuidado } from '@/constants/tipos-cuidado';
-import { cadastrarEvento, type NovoEvento } from '@/services/agenda';
+import {
+  atualizarEvento,
+  buscarEvento,
+  cadastrarEvento,
+  type NovoEvento,
+  type StatusEvento,
+} from '@/services/agenda';
 import { listarAnimais, type Animal } from '@/services/animais';
 import { ApiError } from '@/services/api';
-import { dataBRparaISO, hojeISO, horaValida } from '@/utils/agenda';
+import { dataBRparaISO, dataISOparaBR, hojeISO, horaValida } from '@/utils/agenda';
 import { maskDate, maskTime } from '@/utils/masks';
 
 // Opções do "Avisar": o valor é o lembrete_dias_antes do backend
@@ -48,17 +62,27 @@ function mensagemDaApi(dados: unknown): string {
 }
 
 export default function NovoCuidadoScreen() {
-  // Se a Agenda estava filtrando um pet, ele já vem escolhido
-  const { animalId } = useLocalSearchParams<{ animalId?: string }>();
+  // animalId: pet pré-selecionado (vindo do filtro da Agenda).
+  // id: presente apenas na edição de um cuidado existente.
+    // data: dia pré-selecionado (vindo do calendário), em 'AAAA-MM-DD'.
+  const { animalId, id, data: dataInicial } = useLocalSearchParams<{
+    animalId?: string;
+    id?: string;
+    data?: string;
+  }>();
+  const idEvento = id ? Number(id) : null;
+  const editando = idEvento !== null;
 
   const [animais, setAnimais] = useState<Animal[]>([]);
   const [salvando, setSalvando] = useState(false);
+  const [carregandoEvento, setCarregandoEvento] = useState(editando);
+  const [statusOriginal, setStatusOriginal] = useState<StatusEvento>('agendado');
 
   // ----- Campos do formulário -----
   const [tipo, setTipo] = useState<TipoCuidado | null>(null);
   const [pet, setPet] = useState<number | null>(animalId ? Number(animalId) : null);
   const [titulo, setTitulo] = useState('');
-  const [data, setData] = useState(''); // 'dd/mm/aaaa'
+    const [data, setData] = useState(dataInicial ? dataISOparaBR(dataInicial) : ''); // 'dd/mm/aaaa'
   const [hora, setHora] = useState(''); // 'hh:mm'
   const [profissional, setProfissional] = useState('');
   const [local, setLocal] = useState('');
@@ -72,7 +96,7 @@ export default function NovoCuidadoScreen() {
         if (!ativo) return;
         setAnimais(lista);
         // Só um pet? Já deixa ele escolhido
-        if (lista.length === 1) setPet(lista[0].id);
+        if (lista.length === 1 && !editando) setPet(lista[0].id);
       })
       .catch((erro) => {
         console.log('Erro ao carregar pets:', erro);
@@ -81,7 +105,39 @@ export default function NovoCuidadoScreen() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [editando]);
+
+  // Edição: carrega o cuidado e preenche o formulário.
+  useEffect(() => {
+    if (idEvento === null) return;
+    let ativo = true;
+    buscarEvento(idEvento)
+      .then((evento) => {
+        if (!ativo) return;
+        setTipo(evento.tipo);
+        setPet(evento.animal);
+        setTitulo(evento.titulo);
+        setData(dataISOparaBR(evento.data));
+        setHora(evento.hora ? evento.hora.slice(0, 5) : '');
+        setProfissional(evento.profissional);
+        setLocal(evento.local);
+        setLembrete(evento.lembrete_dias_antes);
+        setObservacoes(evento.observacoes);
+        setStatusOriginal(evento.status);
+      })
+      .catch((erro) => {
+        console.log('Erro ao carregar cuidado:', erro);
+        Alert.alert('Erro', 'Não foi possível carregar este cuidado.', [
+          { text: 'Voltar', onPress: () => router.back() },
+        ]);
+      })
+      .finally(() => {
+        if (ativo) setCarregandoEvento(false);
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [idEvento]);
 
   const ehVacina = tipo === 'vacina';
 
@@ -135,7 +191,8 @@ export default function NovoCuidadoScreen() {
 
     // ----- 2. Data no passado? Pergunta se já aconteceu -----
     // Sem isso, um cuidado antigo entraria na agenda como "atrasado".
-    if (dataISO < hojeISO()) {
+    // Um cuidado já realizado mantém o status ao ser editado.
+    if (dataISO < hojeISO() && statusOriginal === 'agendado') {
       Alert.alert('Essa data já passou', 'Esse cuidado já aconteceu?', [
         { text: 'Corrigir a data', style: 'cancel' },
         { text: 'Sim, já aconteceu', onPress: () => enviar({ ...evento, status: 'realizado' }) },
@@ -150,11 +207,12 @@ export default function NovoCuidadoScreen() {
   async function enviar(evento: NovoEvento) {
     try {
       setSalvando(true);
-      await cadastrarEvento(evento);
-      // Volta para a Agenda; ela recarrega sozinha (useFocusEffect)
+      if (idEvento !== null) await atualizarEvento(idEvento, evento);
+      else await cadastrarEvento(evento);
+      // A tela anterior (Agenda ou Detalhe) recarrega sozinha (useFocusEffect)
       router.back();
     } catch (erro) {
-      console.log('Erro ao cadastrar cuidado:', erro);
+      console.log('Erro ao salvar cuidado:', erro);
       if (erro instanceof ApiError) {
         Alert.alert('Não foi possível salvar', mensagemDaApi(erro.data));
       } else {
@@ -165,15 +223,31 @@ export default function NovoCuidadoScreen() {
     }
   }
 
+  if (carregandoEvento) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <ActivityIndicator color={colors.primary} style={styles.loading} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.header}>
-            <ScreenHeader titulo="Novo cuidado" onVoltar={() => router.back()} />
+            <ScreenHeader
+              titulo={editando ? 'Editar cuidado' : 'Novo cuidado'}
+              onVoltar={() => router.back()}
+            />
           </View>
 
-          <TipoCuidadoPicker valor={tipo} onChange={setTipo} />
+          {/* Um evento não pode virar vacina: são registros de tabelas diferentes. */}
+          <TipoCuidadoPicker
+            valor={tipo}
+            onChange={setTipo}
+            desabilitados={editando ? ['vacina'] : []}
+          />
 
           <FormField label="Para qual pet?">
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -274,7 +348,7 @@ export default function NovoCuidadoScreen() {
               />
 
               <PrimaryButton
-                title={salvando ? 'Salvando...' : 'Salvar cuidado'}
+                title={salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Salvar cuidado'}
                 onPress={salvar}
                 disabled={salvando}
               />
@@ -288,6 +362,7 @@ export default function NovoCuidadoScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  loading: { marginTop: size.xxl },
   content: {
     width: '100%',
     maxWidth: MaxContentWidth,

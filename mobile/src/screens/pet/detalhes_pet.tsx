@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -14,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { colors, MaxContentWidth, size } from '@/constants/theme';
 import { listarEventos } from '@/services/agenda';
-import { buscarAnimal, type Animal } from '@/services/animais';
+import { buscarAnimal, excluirAnimal, type Animal } from '@/services/animais';
 
 type EventoAgenda = Awaited<ReturnType<typeof listarEventos>>[number];
 
@@ -110,6 +111,39 @@ export default function DetalhesPetScreen() {
   );
 
   const totalTarefas = eventos.length;
+  const [excluindo, setExcluindo] = useState(false);
+
+  function confirmarExclusao() {
+    if (!animal || excluindo) return;
+
+    Alert.alert(
+      'Excluir pet?',
+      `Tem certeza de que deseja excluir ${animal.nome}? ` +
+        'As vacinas e os eventos da agenda dele também serão excluídos. ' +
+        'Essa ação não pode ser desfeita.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setExcluindo(true);
+              await excluirAnimal(animal.id);
+              Alert.alert('Pet excluído', `${animal.nome} foi excluído com sucesso.`);
+              // Volta para a tela inicial: esta ficha não existe mais.
+              router.replace('/(tabs)');
+            } catch (erro) {
+              console.log('Erro ao excluir pet:', erro);
+              Alert.alert('Erro', 'Não foi possível excluir o pet.');
+            } finally {
+              setExcluindo(false);
+            }
+          },
+        },
+      ]
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -134,17 +168,31 @@ export default function DetalhesPetScreen() {
             )}
 
             <View style={styles.cabecalho}>
-              <ThemedText type="title">{animal.nome}</ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Editar dados do pet"
-                onPress={() => router.push({
-                  pathname: '/cadastro-pet',
-                  params: { editarId: String(animal.id) },
-                })}
-              >
-                <Ionicons name="pencil-outline" size={26} color={colors.primary} />
-              </Pressable>
+              <ThemedText type="title" style={styles.nomePet}>{animal.nome}</ThemedText>
+              <View style={styles.acoes}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Editar dados do pet"
+                  onPress={() => router.push({
+                    pathname: '/cadastro-pet',
+                    params: { editarId: String(animal.id) },
+                  })}
+                >
+                  <Ionicons name="pencil-outline" size={26} color={colors.primary} />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Excluir ${animal.nome}`}
+                  onPress={confirmarExclusao}
+                  disabled={excluindo}
+                >
+                  {excluindo ? (
+                    <ActivityIndicator color={colors.danger} />
+                  ) : (
+                    <Ionicons name="trash-outline" size={26} color={colors.danger} />
+                  )}
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.dados}>
@@ -255,7 +303,9 @@ const styles = StyleSheet.create({
   link: { color: colors.primary, fontWeight: '600' },
   foto: { width: 180, height: 180, borderRadius: 90, alignSelf: 'center' },
   semFoto: { height: 150, alignItems: 'center', justifyContent: 'center' },
-  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: size.md },
+  nomePet: { flex: 1 },
+  acoes: { flexDirection: 'row', alignItems: 'center', gap: size.lg },
   dados: {
     padding: size.lg,
     gap: size.md,
