@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -713,6 +712,8 @@ export default function CadastroVacinaScreen() {
                   label="Frequência"
                   value={frequencia}
                   onChange={setFrequencia}
+                  // 5 opções com texto longo: empilhadas para não ficarem espremidas.
+                  direction="column"
                   options={[
                     { label: 'Dose única', value: 'unica' },
                     { label: 'Anual', value: 'anual' },
