@@ -28,3 +28,8 @@ export function buscarAnimal(id: number) {
 export function atualizarAnimal(id: number, dados: FormData) {
   return api.patchForm<Animal>(`/animais/${id}/`, dados);
 }
+
+// Exclui um animal (e, no backend, as vacinas e eventos dele)
+export function excluirAnimal(id: number) {
+  return api.delete(`/animais/${id}/`);
+}
